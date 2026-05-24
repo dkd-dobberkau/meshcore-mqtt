@@ -79,6 +79,17 @@ class MeshCoreConfig(BaseModel):
         le=60,
         description="Delay in seconds before restarting auto-fetch after NO_MORE_MSGS",
     )
+    auto_update_contacts: bool = Field(
+        default=False,
+        description=(
+            "Enable the meshcore library's auto_update_contacts mode. When "
+            "True, the bridge re-fetches the contact list from the device on "
+            "every ADVERTISEMENT/PATH_UPDATE, which causes a CONTACTS event "
+            "(and thus the meshcore/contacts MQTT topic) to be published. "
+            "Useful for downstream consumers that need to map sender pubkeys "
+            "to adv_name without waiting for a NEW_CONTACT event."
+        ),
+    )
     events: List[str] = Field(
         default=[
             "CONTACT_MSG_RECV",
@@ -261,6 +272,10 @@ class Config(BaseModel):
             auto_fetch_restart_delay=int(
                 os.getenv("MESHCORE_AUTO_FETCH_RESTART_DELAY", "5")
             ),
+            auto_update_contacts=os.getenv(
+                "MESHCORE_AUTO_UPDATE_CONTACTS", "false"
+            ).lower()
+            == "true",
             events=(
                 events
                 if events is not None

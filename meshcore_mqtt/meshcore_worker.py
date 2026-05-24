@@ -233,6 +233,20 @@ class MeshCoreWorker:
             # Send connection status
             await self._send_status_update(ComponentStatus.CONNECTED, "connected")
 
+            # Opt-in: have the library re-fetch contacts whenever an
+            # ADVERTISEMENT/PATH_UPDATE arrives. This causes a CONTACTS event
+            # (→ meshcore/contacts MQTT topic) so downstream consumers can map
+            # pubkeys to adv_name. Off by default to preserve the original
+            # event volume.
+            if self.config.meshcore.auto_update_contacts:
+                try:
+                    self.meshcore.auto_update_contacts = True
+                    self.logger.info("Enabled auto_update_contacts on meshcore")
+                except AttributeError as e:
+                    self.logger.warning(
+                        f"auto_update_contacts not supported by meshcore lib: {e}"
+                    )
+
             # Start auto message fetching
             await self.meshcore.start_auto_message_fetching()
             self.logger.info("Started auto message fetching")

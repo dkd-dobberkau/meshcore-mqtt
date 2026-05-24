@@ -172,6 +172,22 @@ class TestMeshCoreConfig:
                 connection_type=ConnectionType.SERIAL, address="/dev/ttyUSB0", timeout=0
             )
 
+    def test_auto_update_contacts_default_off(self) -> None:
+        """auto_update_contacts defaults to False to preserve existing volume."""
+        config = MeshCoreConfig(
+            connection_type=ConnectionType.SERIAL, address="/dev/ttyUSB0"
+        )
+        assert config.auto_update_contacts is False
+
+    def test_auto_update_contacts_enabled(self) -> None:
+        """auto_update_contacts accepts True."""
+        config = MeshCoreConfig(
+            connection_type=ConnectionType.SERIAL,
+            address="/dev/ttyUSB0",
+            auto_update_contacts=True,
+        )
+        assert config.auto_update_contacts is True
+
 
 class TestConfig:
     """Test main configuration."""

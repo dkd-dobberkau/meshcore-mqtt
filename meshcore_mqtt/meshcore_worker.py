@@ -859,11 +859,21 @@ class MeshCoreWorker:
         try:
             # Stop existing connection
             if self.meshcore:
-                try:
-                    await self.meshcore.stop_auto_message_fetching()
-                    await self.meshcore.disconnect()
-                except Exception as e:
-                    self.logger.debug(f"Error stopping old MeshCore connection: {e}")
+                # Cleanup with timeout — otherwise a blocked serial read inside
+                # disconnect() can deadlock the whole recovery coroutine (#25).
+                for coro_fn, label in [
+                    (self.meshcore.stop_auto_message_fetching, "stop_auto_fetch"),
+                    (self.meshcore.disconnect, "disconnect"),
+                ]:
+                    try:
+                        await asyncio.wait_for(coro_fn(), timeout=5.0)
+                    except asyncio.TimeoutError:
+                        self.logger.warning(
+                            f"Timeout during {label}; forcing drop and continuing"
+                        )
+                    except Exception as e:
+                        self.logger.debug(f"Error during {label}: {e}")
+                self.meshcore = None
 
             # Wait before attempting reconnection with exponential backoff
             delay = min(2 ** (self._reconnect_attempts - 1), 300)

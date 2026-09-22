@@ -233,6 +233,16 @@ class MeshCoreWorker:
             # Send connection status
             await self._send_status_update(ComponentStatus.CONNECTED, "connected")
 
+            # Local patch: lib soll bei jedem ADV ensure_contacts() auslösen,
+            # damit meshcore/contacts via MQTT publiziert wird.
+            # Notwendig weil meshcore-mqtt 0.1.x weder einen get_contacts-
+            # MQTT-Command noch einen Config-Flag für auto_update_contacts hat.
+            try:
+                self.meshcore.auto_update_contacts = True
+                self.logger.info("Patched: auto_update_contacts=True")
+            except Exception as e:
+                self.logger.warning(f"auto_update_contacts setter failed: {e}")
+
             # Start auto message fetching
             await self.meshcore.start_auto_message_fetching()
             self.logger.info("Started auto message fetching")
@@ -859,11 +869,15 @@ class MeshCoreWorker:
         try:
             # Stop existing connection
             if self.meshcore:
-                try:
-                    await self.meshcore.stop_auto_message_fetching()
-                    await self.meshcore.disconnect()
-                except Exception as e:
-                    self.logger.debug(f"Error stopping old MeshCore connection: {e}")
+                for coro_fn, label in [
+                    (self.meshcore.stop_auto_message_fetching, "stop_auto_fetch"),
+                    (self.meshcore.disconnect, "disconnect"),
+                ]:
+                    try:
+                        await asyncio.wait_for(coro_fn(), timeout=5.0)
+                    except (asyncio.TimeoutError, Exception) as e:
+                        self.logger.warning(f"Timeout/error during {label}: {e}")
+                self.meshcore = None
 
             # Wait before attempting reconnection with exponential backoff
             delay = min(2 ** (self._reconnect_attempts - 1), 300)

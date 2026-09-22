@@ -3,8 +3,9 @@
 import json
 import os
 from enum import Enum
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, List, Optional, Union
+from typing import Any, FrozenSet, List, Optional, Union
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -16,6 +17,47 @@ class ConnectionType(str, Enum):
     SERIAL = "serial"
     BLE = "ble"
     TCP = "tcp"
+
+
+# Used only when meshcore's EventType enum cannot be read.
+_FALLBACK_EVENT_NAMES: FrozenSet[str] = frozenset(
+    {
+        "CONTACT_MSG_RECV",
+        "CHANNEL_MSG_RECV",
+        "CONNECTED",
+        "DISCONNECTED",
+        "LOGIN_SUCCESS",
+        "LOGIN_FAILED",
+        "MESSAGES_WAITING",
+        "DEVICE_INFO",
+        "BATTERY",
+        "NEW_CONTACT",
+        "TRACE_DATA",
+        "ADVERTISEMENT",
+        "TELEMETRY_RESPONSE",
+        "CONTACTS",
+        "SELF_INFO",
+        "CHANNEL_INFO",
+    }
+)
+
+
+@lru_cache(maxsize=1)
+def _valid_event_names() -> FrozenSet[str]:
+    """Return the event names accepted in configuration.
+
+    The names come from meshcore's own EventType enum, so event types the
+    library gains later work without changing this file.  A hardcoded list
+    would silently reject them: a node that only emits RX_LOG_DATA, for
+    instance, could not be subscribed to at all.
+    """
+    try:
+        from meshcore import EventType
+    except Exception:  # pragma: no cover - meshcore is a hard dependency
+        return _FALLBACK_EVENT_NAMES
+
+    names = frozenset(event.name for event in EventType)
+    return names or _FALLBACK_EVENT_NAMES
 
 
 class MQTTConfig(BaseModel):
@@ -147,25 +189,8 @@ class MeshCoreConfig(BaseModel):
         # Normalize to uppercase for case-insensitive validation
         normalized_events = [event.upper() for event in v]
 
-        # Valid MeshCore event types (based on actual EventType enum)
-        valid_events = {
-            "CONTACT_MSG_RECV",
-            "CHANNEL_MSG_RECV",
-            "CONNECTED",
-            "DISCONNECTED",
-            "LOGIN_SUCCESS",
-            "LOGIN_FAILED",
-            "MESSAGES_WAITING",
-            "DEVICE_INFO",
-            "BATTERY",
-            "NEW_CONTACT",
-            "TRACE_DATA",
-            "ADVERTISEMENT",
-            "TELEMETRY_RESPONSE",
-            "CONTACTS",
-            "SELF_INFO",
-            "CHANNEL_INFO",
-        }
+        # Valid MeshCore event types (read from the actual EventType enum)
+        valid_events = _valid_event_names()
 
         invalid_events = [
             event for event in normalized_events if event not in valid_events

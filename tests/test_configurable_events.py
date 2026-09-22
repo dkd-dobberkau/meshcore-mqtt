@@ -83,6 +83,36 @@ class TestConfigurableEvents:
                 events=invalid_events,
             )
 
+    def test_rx_log_data_event_accepted(self) -> None:
+        """Test RX_LOG_DATA is accepted as a valid event type.
+
+        Nodes that only overhear radio traffic emit RX_LOG_DATA and nothing
+        else, so rejecting it leaves the bridge with no observable activity.
+        """
+        config = MeshCoreConfig(
+            connection_type=ConnectionType.TCP,
+            address="127.0.0.1",
+            port=12345,
+            events=["RX_LOG_DATA"],
+        )
+
+        assert config.events == ["RX_LOG_DATA"]
+
+    def test_all_meshcore_event_types_accepted(self) -> None:
+        """Test every name in meshcore's EventType enum validates."""
+        from meshcore import EventType
+
+        event_names = [event.name for event in EventType]
+
+        config = MeshCoreConfig(
+            connection_type=ConnectionType.TCP,
+            address="127.0.0.1",
+            port=12345,
+            events=event_names,
+        )
+
+        assert config.events == event_names
+
     def test_empty_events_list(self) -> None:
         """Test empty events list is allowed."""
         config = MeshCoreConfig(
